@@ -29,3 +29,6 @@ Control your Windows PC with **both hands** using your webcam, **MediaPipe**, an
 Press `Q` or `ESC` in the HUD window to quit.
 Customize URLs, smoothing, sensitivity, and preview window size in `config.json`.
 
+
+.\.venv\Scripts\python.exe main.py
+
