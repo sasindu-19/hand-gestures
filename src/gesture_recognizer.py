@@ -79,7 +79,8 @@ def _count_fingers_up(
 def classify_hand(
     lm: list[tuple[float, float, float]],
     side: HandSide,
-    pinch_ratio_threshold: float = 0.34,
+    pinch_ratio_threshold: float = 0.32,
+    was_pinching: bool = False,
 ) -> HandInfo:
     """Analyze 21 hand landmarks into finger states, pinch ratios, and named gesture."""
     palm_size = max(_dist2d(lm[WRIST], lm[MIDDLE_MCP]), 1e-4)
@@ -88,18 +89,24 @@ def classify_hand(
     fingers = _count_fingers_up(lm, side)
     thumb, index, middle, ring, pinky = fingers
 
+    # Hysteresis prevents drag/draw flicker once pinched
+    effective_pinch_thresh = (
+        pinch_ratio_threshold + 0.09 if was_pinching else pinch_ratio_threshold
+    )
+
+    # Strict middle-finger pinch: thumb & middle must touch while index stays open and away
     right_pinch_valid = (
-        middle_pinch_ratio < pinch_ratio_threshold
+        not was_pinching
+        and middle_pinch_ratio < 0.24
+        and index_pinch_ratio > 0.45
         and index
         and lm[MIDDLE_TIP][1] < lm[MIDDLE_MCP][1]
     )
 
-    if right_pinch_valid and middle_pinch_ratio < index_pinch_ratio:
+    if right_pinch_valid:
         gesture = "RIGHT_PINCH"
-    elif index_pinch_ratio < pinch_ratio_threshold:
+    elif index_pinch_ratio < effective_pinch_thresh:
         gesture = "PINCH"
-    elif right_pinch_valid:
-        gesture = "RIGHT_PINCH"
     elif not any(fingers):
         gesture = "FIST"
     elif all(fingers):

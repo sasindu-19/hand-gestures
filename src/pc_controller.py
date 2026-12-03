@@ -1,3 +1,4 @@
+import math
 import subprocess
 import time
 import webbrowser
@@ -20,6 +21,49 @@ pyautogui.PAUSE = 0
 pyautogui.FAILSAFE = False
 
 
+class _OneEuro1D:
+    """Adaptive low-pass filter: steady at low speed, responsive at high speed."""
+
+    def __init__(self, min_cutoff: float = 0.9, beta: float = 0.015, d_cutoff: float = 1.0) -> None:
+        self.min_cutoff = min_cutoff
+        self.beta = beta
+        self.d_cutoff = d_cutoff
+        self._x_prev: float | None = None
+        self._dx_prev: float = 0.0
+        self._t_prev: float | None = None
+
+    @staticmethod
+    def _alpha(cutoff: float, dt: float) -> float:
+        tau = 1.0 / (2.0 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    def reset(self) -> None:
+        self._x_prev = None
+        self._dx_prev = 0.0
+        self._t_prev = None
+
+    def filter(self, x: float, now: float) -> float:
+        if self._x_prev is None or self._t_prev is None:
+            self._x_prev = x
+            self._dx_prev = 0.0
+            self._t_prev = now
+            return x
+
+        dt = max(now - self._t_prev, 1e-4)
+        self._t_prev = now
+
+        dx = (x - self._x_prev) / dt
+        a_d = self._alpha(self.d_cutoff, dt)
+        dx_hat = a_d * dx + (1.0 - a_d) * self._dx_prev
+        self._dx_prev = dx_hat
+
+        cutoff = self.min_cutoff + self.beta * abs(dx_hat)
+        a = self._alpha(cutoff, dt)
+        x_hat = a * x + (1.0 - a) * self._x_prev
+        self._x_prev = x_hat
+        return x_hat
+
+
 class PCController:
     """Translates smoothed hand coordinates and gestures into Windows OS actions."""
 
@@ -29,6 +73,11 @@ class PCController:
 
         self._cursor_x = self.screen_w * 0.5
         self._cursor_y = self.screen_h * 0.5
+        min_cutoff = float(config["tracking"].get("min_cutoff", 0.9))
+        beta = float(config["tracking"].get("speed_beta", 0.015))
+        self._filter_x = _OneEuro1D(min_cutoff=min_cutoff, beta=beta)
+        self._filter_y = _OneEuro1D(min_cutoff=min_cutoff, beta=beta)
+
         self._left_down = False
         self._last_scroll_y: float | None = None
 
@@ -73,7 +122,7 @@ class PCController:
         return self.current_volume
 
     def move_cursor(self, norm_x: float, norm_y: float) -> tuple[int, int]:
-        """Map normalized webcam coordinates within active_box to smoothed screen coords."""
+        """Map normalized webcam coordinates within active_box to One-Euro smoothed screen coords."""
         box = self.cfg["tracking"]["active_box"]
         x_min, x_max = box["x_min"], box["x_max"]
         y_min, y_max = box["y_min"], box["y_max"]
@@ -81,23 +130,33 @@ class PCController:
         rel_x = max(0.0, min(1.0, (norm_x - x_min) / max(x_max - x_min, 1e-4)))
         rel_y = max(0.0, min(1.0, (norm_y - y_min) / max(y_max - y_min, 1e-4)))
 
-        target_x = rel_x * (self.screen_w - 1)
-        target_y = rel_y * (self.screen_h - 1)
+        raw_x = rel_x * (self.screen_w - 1)
+        raw_y = rel_y * (self.screen_h - 1)
 
-        dx = target_x - self._cursor_x
-        dy = target_y - self._cursor_y
-        deadzone = self.cfg["tracking"]["deadzone_px"]
+        now = time.monotonic()
+        smooth_x = self._filter_x.filter(raw_x, now)
+        smooth_y = self._filter_y.filter(raw_y, now)
+
+        dx = smooth_x - self._cursor_x
+        dy = smooth_y - self._cursor_y
+        deadzone = float(self.cfg["tracking"].get("deadzone_px", 2.5))
         if (dx * dx + dy * dy) ** 0.5 < deadzone:
             return int(self._cursor_x), int(self._cursor_y)
 
-        alpha = self.cfg["tracking"]["smoothing"]
-        self._cursor_x += alpha * dx
-        self._cursor_y += alpha * dy
+        self._cursor_x = smooth_x
+        self._cursor_y = smooth_y
 
         ix = max(0, min(self.screen_w - 1, int(self._cursor_x)))
         iy = max(0, min(self.screen_h - 1, int(self._cursor_y)))
-        win32api.SetCursorPos((ix, iy))
+        try:
+            win32api.SetCursorPos((ix, iy))
+        except Exception:
+            pass
         return ix, iy
+
+    def reset_cursor_filter(self) -> None:
+        self._filter_x.reset()
+        self._filter_y.reset()
 
     def set_left_button(self, pressed: bool) -> None:
         if pressed and not self._left_down:

@@ -44,7 +44,9 @@ class HandTracker:
         self._landmarker = mp_vision.HandLandmarker.create_from_options(options)
         self._start_ns = time.monotonic_ns()
         self._last_ts_ms = -1
+        self.flip_horizontal = bool(config["camera"].get("flip_horizontal", True))
         self.swap_handedness = bool(config["tracking"].get("swap_handedness", False))
+        self._was_pinching: dict[HandSide, bool] = {"Left": False, "Right": False}
 
     def process(self, bgr_frame: np.ndarray) -> list[HandInfo]:
         rgb_frame = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
@@ -59,9 +61,11 @@ class HandTracker:
         hands: list[HandInfo] = []
 
         if not result.hand_landmarks:
+            self._was_pinching = {"Left": False, "Right": False}
             return hands
 
-        pinch_ratio = float(self.cfg["gestures"].get("pinch_ratio_threshold", 0.34))
+        pinch_ratio = float(self.cfg["gestures"].get("pinch_ratio_threshold", 0.32))
+        seen_sides: set[HandSide] = set()
 
         for idx, lm_list in enumerate(result.hand_landmarks):
             raw_side = "Right"
@@ -69,11 +73,26 @@ class HandTracker:
                 raw_side = result.handedness[idx][0].category_name or "Right"
 
             side: HandSide = "Left" if raw_side == "Left" else "Right"
+            # Mirrored selfie frames invert MediaPipe Tasks anatomical Left/Right labels
+            if self.flip_horizontal:
+                side = "Right" if side == "Left" else "Left"
             if self.swap_handedness:
                 side = "Right" if side == "Left" else "Left"
 
+            seen_sides.add(side)
             landmarks = [(float(p.x), float(p.y), float(p.z)) for p in lm_list]
-            hands.append(classify_hand(landmarks, side, pinch_ratio_threshold=pinch_ratio))
+            hand_info = classify_hand(
+                landmarks,
+                side,
+                pinch_ratio_threshold=pinch_ratio,
+                was_pinching=self._was_pinching[side],
+            )
+            self._was_pinching[side] = hand_info.gesture == "PINCH"
+            hands.append(hand_info)
+
+        for s in ("Left", "Right"):
+            if s not in seen_sides:
+                self._was_pinching[s] = False
 
         return hands
 

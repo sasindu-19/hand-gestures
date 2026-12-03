@@ -123,9 +123,16 @@ class TestGestureRecognizer(unittest.TestCase):
 
     def test_right_pinch(self):
         lm = _base_open_palm()
-        lm[THUMB_TIP] = (0.50, 0.34, 0.0)
+        lm[THUMB_TIP] = (0.53, 0.33, 0.0)
         hand = classify_hand(lm, "Right")
         self.assertEqual(hand.gesture, "RIGHT_PINCH")
+
+    def test_pinch_hysteresis(self):
+        lm = _base_open_palm()
+        # Ratio ~0.36: outside initial 0.32 threshold, but kept inside 0.41 hysteresis
+        lm[THUMB_TIP] = (0.43, 0.43, 0.0)
+        self.assertNotEqual(classify_hand(lm, "Right", was_pinching=False).gesture, "PINCH")
+        self.assertEqual(classify_hand(lm, "Right", was_pinching=True).gesture, "PINCH")
 
     def test_shaka(self):
         lm = _base_open_palm()

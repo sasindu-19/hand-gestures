@@ -89,6 +89,11 @@ def run() -> None:
     prev_two_hand_dy: float | None = None
     show_vol_until = 0.0
 
+    pinch_started_at: float | None = None
+    right_pinch_frames = 0
+    right_pinch_latched = False
+    click_lock_sec = float(gest_cfg.get("click_lock_seconds", 0.18))
+
     prev_frame_t = time.monotonic()
     fps = 0.0
 
@@ -169,22 +174,35 @@ def run() -> None:
                     # 3. Right hand: Mouse, Click/Draw (Pinch), Right Click, Scroll
                     if right is not None:
                         ix, iy = right.index_tip
+                        if right.gesture != "RIGHT_PINCH":
+                            right_pinch_frames = 0
+                            right_pinch_latched = False
+                        if right.gesture != "PINCH":
+                            pinch_started_at = None
+
                         if right.gesture in ("POINT", "L_SHAPE"):
                             pc.set_left_button(False)
                             pc.reset_scroll()
                             pc.move_cursor(ix, iy)
                         elif right.gesture == "PINCH":
                             pc.reset_scroll()
-                            # Midpoint between thumb & index stays steadier when pinching
-                            tx, ty = right.thumb_tip
-                            pc.move_cursor((ix + tx) * 0.5, (iy + ty) * 0.5)
+                            if pinch_started_at is None:
+                                pinch_started_at = now
+                            # Hold cursor steady briefly on pinch start so click lands accurately
+                            if now - pinch_started_at >= click_lock_sec:
+                                pc.move_cursor(ix, iy)
+                                set_banner("DRAG / DRAW", 0.3)
+                            else:
+                                set_banner("CLICK", 0.25)
                             pc.set_left_button(True)
-                            set_banner("DRAG / DRAW", 0.3)
                         elif right.gesture == "RIGHT_PINCH":
                             pc.set_left_button(False)
                             pc.reset_scroll()
-                            if pc.right_click():
-                                set_banner("RIGHT CLICK", 0.8)
+                            right_pinch_frames += 1
+                            if right_pinch_frames >= 2 and not right_pinch_latched:
+                                if pc.right_click():
+                                    set_banner("RIGHT CLICK", 0.8)
+                                right_pinch_latched = True
                         elif right.gesture == "PEACE":
                             pc.set_left_button(False)
                             pc.scroll_from_y(iy)
@@ -195,6 +213,10 @@ def run() -> None:
                     else:
                         pc.set_left_button(False)
                         pc.reset_scroll()
+                        pc.reset_cursor_filter()
+                        pinch_started_at = None
+                        right_pinch_frames = 0
+                        right_pinch_latched = False
 
                     # 4. Left hand: YouTube, Paint, Media & Volume
                     if left is not None:
@@ -263,6 +285,10 @@ def run() -> None:
             if key == ord("h"):
                 tracker.swap_handedness = not tracker.swap_handedness
                 set_banner(f"SWAP HANDS: {tracker.swap_handedness}", 1.5)
+            elif key == ord("m"):
+                cam_cfg["flip_horizontal"] = not cam_cfg["flip_horizontal"]
+                tracker.flip_horizontal = cam_cfg["flip_horizontal"]
+                set_banner(f"MIRROR: {cam_cfg['flip_horizontal']}", 1.5)
             elif key == ord("s"):
                 sleeping = not sleeping
                 pc.release_all()

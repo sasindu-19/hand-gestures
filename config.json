@@ -22,11 +22,14 @@
       "y_max": 0.82
     },
     "smoothing": 0.35,
-    "deadzone_px": 2.5,
+    "min_cutoff": 0.9,
+    "speed_beta": 0.015,
+    "deadzone_px": 2.0,
     "swap_handedness": false
   },
   "gestures": {
-    "pinch_ratio_threshold": 0.34,
+    "pinch_ratio_threshold": 0.32,
+    "click_lock_seconds": 0.18,
     "hold_action_seconds": 0.7,
     "sleep_toggle_seconds": 1.0,
     "scroll_speed": 45,
