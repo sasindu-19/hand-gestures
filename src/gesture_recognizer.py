@@ -43,6 +43,13 @@ class HandInfo:
         return self.landmarks[INDEX_TIP][0], self.landmarks[INDEX_TIP][1]
 
     @property
+    def pointer_tip(self) -> tuple[float, float]:
+        """Return middle fingertip when pointing with middle finger, else index fingertip."""
+        if self.fingers_up[2] and not self.fingers_up[1]:
+            return self.landmarks[MIDDLE_TIP][0], self.landmarks[MIDDLE_TIP][1]
+        return self.index_tip
+
+    @property
     def thumb_tip(self) -> tuple[float, float]:
         return self.landmarks[THUMB_TIP][0], self.landmarks[THUMB_TIP][1]
 
@@ -93,6 +100,9 @@ def classify_hand(
     effective_pinch_thresh = (
         pinch_ratio_threshold + 0.09 if was_pinching else pinch_ratio_threshold
     )
+    # Index tip must be above knuckle (not curled into palm) to start a pinch click
+    index_not_tucked = lm[INDEX_TIP][1] < lm[INDEX_MCP][1]
+    pinch_valid = index_pinch_ratio < effective_pinch_thresh and (was_pinching or index_not_tucked)
 
     # Strict middle-finger pinch: thumb & middle must touch while index stays open and away
     right_pinch_valid = (
@@ -105,7 +115,7 @@ def classify_hand(
 
     if right_pinch_valid:
         gesture = "RIGHT_PINCH"
-    elif index_pinch_ratio < effective_pinch_thresh:
+    elif pinch_valid:
         gesture = "PINCH"
     elif not any(fingers):
         gesture = "FIST"
@@ -114,6 +124,8 @@ def classify_hand(
     elif thumb and index and not middle and not ring and not pinky:
         gesture = "L_SHAPE"
     elif index and not middle and not ring and not pinky:
+        gesture = "POINT"
+    elif middle and not index and not ring and not pinky:
         gesture = "POINT"
     elif index and middle and not ring and not pinky:
         gesture = "PEACE"

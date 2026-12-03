@@ -91,6 +91,18 @@ class TestGestureRecognizer(unittest.TestCase):
         _fold_finger(lm, PINKY_MCP, PINKY_PIP, PINKY_DIP, PINKY_TIP)
         hand = classify_hand(lm, "Right")
         self.assertEqual(hand.gesture, "POINT")
+        self.assertEqual(hand.pointer_tip, hand.index_tip)
+
+    def test_point_middle_finger_no_false_pinch(self):
+        lm = _base_open_palm()
+        _fold_finger(lm, INDEX_MCP, INDEX_PIP, INDEX_DIP, INDEX_TIP)
+        # Curled index tip resting very close to thumb tip must NOT falsely click
+        lm[THUMB_TIP] = (lm[INDEX_TIP][0] - 0.01, lm[INDEX_TIP][1] - 0.01, 0.0)
+        _fold_finger(lm, RING_MCP, RING_PIP, RING_DIP, RING_TIP)
+        _fold_finger(lm, PINKY_MCP, PINKY_PIP, PINKY_DIP, PINKY_TIP)
+        hand = classify_hand(lm, "Right")
+        self.assertEqual(hand.gesture, "POINT")
+        self.assertEqual(hand.pointer_tip, (lm[MIDDLE_TIP][0], lm[MIDDLE_TIP][1]))
 
     def test_pinch(self):
         lm = _base_open_palm()

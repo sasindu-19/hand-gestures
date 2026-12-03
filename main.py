@@ -90,6 +90,7 @@ def run() -> None:
     show_vol_until = 0.0
 
     pinch_started_at: float | None = None
+    pinch_frames = 0
     right_pinch_frames = 0
     right_pinch_latched = False
     click_lock_sec = float(gest_cfg.get("click_lock_seconds", 0.18))
@@ -173,28 +174,32 @@ def run() -> None:
 
                     # 3. Right hand: Mouse, Click/Draw (Pinch), Right Click, Scroll
                     if right is not None:
+                        px, py = right.pointer_tip
                         ix, iy = right.index_tip
                         if right.gesture != "RIGHT_PINCH":
                             right_pinch_frames = 0
                             right_pinch_latched = False
                         if right.gesture != "PINCH":
                             pinch_started_at = None
+                            pinch_frames = 0
 
                         if right.gesture in ("POINT", "L_SHAPE"):
                             pc.set_left_button(False)
                             pc.reset_scroll()
-                            pc.move_cursor(ix, iy)
+                            pc.move_cursor(px, py)
                         elif right.gesture == "PINCH":
                             pc.reset_scroll()
-                            if pinch_started_at is None:
-                                pinch_started_at = now
-                            # Hold cursor steady briefly on pinch start so click lands accurately
-                            if now - pinch_started_at >= click_lock_sec:
-                                pc.move_cursor(ix, iy)
-                                set_banner("DRAG / DRAW", 0.3)
-                            else:
-                                set_banner("CLICK", 0.25)
-                            pc.set_left_button(True)
+                            pinch_frames += 1
+                            if pinch_frames >= 2:
+                                if pinch_started_at is None:
+                                    pinch_started_at = now
+                                # Hold cursor steady briefly on pinch start so click lands accurately
+                                if now - pinch_started_at >= click_lock_sec:
+                                    pc.move_cursor(ix, iy)
+                                    set_banner("DRAG / DRAW", 0.3)
+                                else:
+                                    set_banner("CLICK", 0.25)
+                                pc.set_left_button(True)
                         elif right.gesture == "RIGHT_PINCH":
                             pc.set_left_button(False)
                             pc.reset_scroll()
@@ -215,6 +220,7 @@ def run() -> None:
                         pc.reset_scroll()
                         pc.reset_cursor_filter()
                         pinch_started_at = None
+                        pinch_frames = 0
                         right_pinch_frames = 0
                         right_pinch_latched = False
 
