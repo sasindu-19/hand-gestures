@@ -119,7 +119,7 @@ def classify_hand(
         gesture = "PINCH"
     elif not any(fingers):
         gesture = "FIST"
-    elif all(fingers):
+    elif index and middle and ring and pinky:
         gesture = "OPEN_PALM"
     elif thumb and index and not middle and not ring and not pinky:
         gesture = "L_SHAPE"

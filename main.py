@@ -84,15 +84,15 @@ def run() -> None:
 
     sleep_timer = HoldTimer()
     action_timer = HoldTimer()
+    right_action_timer = HoldTimer()
     prev_two_hand_dist: float | None = None
     prev_two_hand_dx: float | None = None
     prev_two_hand_dy: float | None = None
     show_vol_until = 0.0
 
-    pinch_started_at: float | None = None
-    pinch_frames = 0
-    right_pinch_frames = 0
-    right_pinch_latched = False
+    drag_started_at: float | None = None
+    fist_frames = 0
+    peace_frames = 0
     click_lock_sec = float(gest_cfg.get("click_lock_seconds", 0.18))
 
     prev_frame_t = time.monotonic()
@@ -123,12 +123,11 @@ def run() -> None:
             hold_progress: tuple[tuple[float, float], float, str] | None = None
             two_hand_mode: str | None = None
 
-            # 1. Sleep / Wake toggle: Hold FIST on either hand
-            fist_hand = next((h for h in hands if h.gesture == "FIST"), None)
-            if fist_hand is not None:
-                triggered, prog = sleep_timer.update("FIST", gest_cfg["sleep_toggle_seconds"], cooldown=1.5)
+            # 1. Sleep / Wake toggle: Hold FIST on Left hand (Right FIST is used for Click/Draw)
+            if left is not None and left.gesture == "FIST":
+                triggered, prog = sleep_timer.update("L_FIST", gest_cfg["sleep_toggle_seconds"], cooldown=1.5)
                 label = "WAKING..." if sleeping else "SLEEPING..."
-                hold_progress = (fist_hand.palm_center, prog, label)
+                hold_progress = (left.palm_center, prog, label)
                 if triggered:
                     sleeping = not sleeping
                     pc.release_all()
@@ -141,10 +140,18 @@ def run() -> None:
                 prev_two_hand_dist = None
                 prev_two_hand_dx = None
                 prev_two_hand_dy = None
+                drag_started_at = None
+                fist_frames = 0
+                peace_frames = 0
+                right_action_timer.update(None, 0.35)
             else:
                 # 2. Two-hand interactions (priority over single-hand drag)
                 if left and right and left.gesture == "PINCH" and right.gesture == "PINCH":
                     pc.release_all()
+                    drag_started_at = None
+                    fist_frames = 0
+                    peace_frames = 0
+                    right_action_timer.update(None, 0.35)
                     two_hand_mode = "2H WINDOW RESIZE"
                     dist, dx, dy = _hand_span(left, right)
                     if prev_two_hand_dx is not None and prev_two_hand_dy is not None:
@@ -158,6 +165,10 @@ def run() -> None:
 
                 elif left and right and left.gesture == "L_SHAPE" and right.gesture == "L_SHAPE":
                     pc.release_all()
+                    drag_started_at = None
+                    fist_frames = 0
+                    peace_frames = 0
+                    right_action_timer.update(None, 0.35)
                     two_hand_mode = "2H ZOOM"
                     dist, dx, dy = _hand_span(left, right)
                     if prev_two_hand_dist is not None:
@@ -172,46 +183,49 @@ def run() -> None:
                     prev_two_hand_dx = None
                     prev_two_hand_dy = None
 
-                    # 3. Right hand: Mouse, Click/Draw (Pinch), Right Click, Scroll
+                    # 3. Right hand: OpenPalm=Move, Fist=Click/Draw, Peace=Scroll, Three=RightClick
                     if right is not None:
-                        px, py = right.pointer_tip
-                        ix, iy = right.index_tip
-                        if right.gesture != "RIGHT_PINCH":
-                            right_pinch_frames = 0
-                            right_pinch_latched = False
-                        if right.gesture != "PINCH":
-                            pinch_started_at = None
-                            pinch_frames = 0
+                        cx, cy = right.palm_center
+                        if right.gesture != "FIST":
+                            drag_started_at = None
+                            fist_frames = 0
+                        if right.gesture != "PEACE":
+                            peace_frames = 0
+                        if right.gesture != "THREE":
+                            right_action_timer.update(None, 0.35)
 
-                        if right.gesture in ("POINT", "L_SHAPE"):
+                        if right.gesture == "OPEN_PALM":
                             pc.set_left_button(False)
                             pc.reset_scroll()
-                            pc.move_cursor(px, py)
-                        elif right.gesture == "PINCH":
+                            pc.move_cursor(cx, cy)
+                        elif right.gesture == "FIST":
                             pc.reset_scroll()
-                            pinch_frames += 1
-                            if pinch_frames >= 2:
-                                if pinch_started_at is None:
-                                    pinch_started_at = now
-                                # Hold cursor steady briefly on pinch start so click lands accurately
-                                if now - pinch_started_at >= click_lock_sec:
-                                    pc.move_cursor(ix, iy)
+                            fist_frames += 1
+                            if fist_frames >= 2:
+                                if drag_started_at is None:
+                                    drag_started_at = now
+                                # Hold cursor steady briefly on fist close so click lands accurately
+                                if now - drag_started_at >= click_lock_sec:
+                                    pc.move_cursor(cx, cy)
                                     set_banner("DRAG / DRAW", 0.3)
                                 else:
                                     set_banner("CLICK", 0.25)
                                 pc.set_left_button(True)
-                        elif right.gesture == "RIGHT_PINCH":
-                            pc.set_left_button(False)
-                            pc.reset_scroll()
-                            right_pinch_frames += 1
-                            if right_pinch_frames >= 2 and not right_pinch_latched:
-                                if pc.right_click():
-                                    set_banner("RIGHT CLICK", 0.8)
-                                right_pinch_latched = True
                         elif right.gesture == "PEACE":
                             pc.set_left_button(False)
-                            pc.scroll_from_y(iy)
-                            set_banner("SCROLL", 0.3)
+                            peace_frames += 1
+                            if peace_frames >= 4:
+                                pc.scroll_from_y(cy)
+                                set_banner("SCROLL", 0.3)
+                            else:
+                                pc.reset_scroll()
+                        elif right.gesture == "THREE":
+                            pc.set_left_button(False)
+                            pc.reset_scroll()
+                            triggered, prog = right_action_timer.update("R_CLICK", 0.35, cooldown=1.2)
+                            hold_progress = (right.palm_center, prog, "RIGHT CLICK")
+                            if triggered and pc.right_click(cooldown=0.8):
+                                set_banner("RIGHT CLICK", 0.9)
                         else:
                             pc.set_left_button(False)
                             pc.reset_scroll()
@@ -219,10 +233,10 @@ def run() -> None:
                         pc.set_left_button(False)
                         pc.reset_scroll()
                         pc.reset_cursor_filter()
-                        pinch_started_at = None
-                        pinch_frames = 0
-                        right_pinch_frames = 0
-                        right_pinch_latched = False
+                        drag_started_at = None
+                        fist_frames = 0
+                        peace_frames = 0
+                        right_action_timer.update(None, 0.35)
 
                     # 4. Left hand: YouTube, Paint, Media & Volume
                     if left is not None:

@@ -73,6 +73,12 @@ class TestGestureRecognizer(unittest.TestCase):
         hand = classify_hand(_base_open_palm(), "Left")
         self.assertEqual(hand.gesture, "OPEN_PALM")
 
+    def test_four_fingers_open_palm(self):
+        lm = _base_open_palm()
+        _fold_thumb(lm)
+        hand = classify_hand(lm, "Right")
+        self.assertEqual(hand.gesture, "OPEN_PALM")
+
     def test_fist(self):
         lm = _base_open_palm()
         _fold_thumb(lm)

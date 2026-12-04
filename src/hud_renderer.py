@@ -140,7 +140,7 @@ class HUDRenderer:
         cv2.rectangle(bar_overlay, (0, 0), (w, 54), COLOR_DARK, -1)
         frame = cv2.addWeighted(bar_overlay, 0.72, frame, 0.28, 0)
 
-        status_text = "SLEEPING (Hold FIST 1s to Wake)" if sleeping else "JARVIS ACTIVE"
+        status_text = "SLEEPING (Hold L-FIST 1s to Wake)" if sleeping else "JARVIS ACTIVE"
         status_color = COLOR_RED if sleeping else COLOR_GREEN
         cv2.circle(frame, (22, 27), 8, status_color, -1, cv2.LINE_AA)
         cv2.putText(
@@ -182,8 +182,8 @@ class HUDRenderer:
         cv2.rectangle(legend_overlay, (0, h - 36), (w, h), COLOR_DARK, -1)
         frame = cv2.addWeighted(legend_overlay, 0.72, frame, 0.28, 0)
         legend = (
-            "R: Point=Move | Pinch=Click/Draw | R-Pinch=RightClick | Peace=Scroll  ||  "
-            "L: Palm=Play/Pause | Peace=YouTube | 3=Paint | L-Shape=Vol | Both Pinch=Resize | Both L=Zoom"
+            "R: OpenPalm=Move | Fist=Click/Draw | Peace=Scroll | 3=RightClick  ||  "
+            "L: Palm=Play/Pause | Peace=YouTube | 3=Paint | L=Vol | Fist=Sleep  ||  2H Pinch=Resize"
         )
         cv2.putText(
             frame,
