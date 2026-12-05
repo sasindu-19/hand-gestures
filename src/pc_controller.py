@@ -24,7 +24,7 @@ pyautogui.FAILSAFE = False
 class _OneEuro1D:
     """Adaptive low-pass filter: steady at low speed, responsive at high speed."""
 
-    def __init__(self, min_cutoff: float = 0.9, beta: float = 0.015, d_cutoff: float = 1.0) -> None:
+    def __init__(self, min_cutoff: float = 1.8, beta: float = 0.04, d_cutoff: float = 2.0) -> None:
         self.min_cutoff = min_cutoff
         self.beta = beta
         self.d_cutoff = d_cutoff
@@ -73,8 +73,8 @@ class PCController:
 
         self._cursor_x = self.screen_w * 0.5
         self._cursor_y = self.screen_h * 0.5
-        min_cutoff = float(config["tracking"].get("min_cutoff", 0.9))
-        beta = float(config["tracking"].get("speed_beta", 0.015))
+        min_cutoff = float(config["tracking"].get("min_cutoff", 1.8))
+        beta = float(config["tracking"].get("speed_beta", 0.04))
         self._filter_x = _OneEuro1D(min_cutoff=min_cutoff, beta=beta)
         self._filter_y = _OneEuro1D(min_cutoff=min_cutoff, beta=beta)
 

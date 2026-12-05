@@ -49,8 +49,8 @@ class HandTracker:
         self._was_pinching: dict[HandSide, bool] = {"Left": False, "Right": False}
 
     def process(self, bgr_frame: np.ndarray) -> list[HandInfo]:
-        # Downscale for faster CPU MediaPipe inference; landmarks are normalized [0..1]
-        small = cv2.resize(bgr_frame, (640, 360), interpolation=cv2.INTER_LINEAR)
+        # Downscale for low-latency CPU MediaPipe inference; landmarks are normalized [0..1]
+        small = cv2.resize(bgr_frame, (480, 270), interpolation=cv2.INTER_LINEAR)
         rgb_frame = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
 

@@ -182,15 +182,15 @@ class HUDRenderer:
         cv2.rectangle(legend_overlay, (0, h - 36), (w, h), COLOR_DARK, -1)
         frame = cv2.addWeighted(legend_overlay, 0.72, frame, 0.28, 0)
         legend = (
-            "R: OpenPalm=Move | Fist=Click/Draw | Peace=Scroll | 3=RightClick  ||  "
-            "L: Palm=Play/Pause | Peace=YouTube | 3=Paint | L=Vol | Fist=Sleep  ||  2H Pinch=Resize"
+            "R: Open=Move | Fist=Click/Draw | 2=Scroll | 3=R-Click  ||  "
+            "L: Palm=Play | 2=YT | 3=Paint | L=Vol | Fist=Sleep  ||  2H Pinch=Resize"
         )
         cv2.putText(
             frame,
             legend,
-            (14, h - 12),
+            (12, h - 12),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.44,
+            0.39,
             COLOR_WHITE,
             1,
             cv2.LINE_AA,

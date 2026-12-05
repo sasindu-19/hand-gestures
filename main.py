@@ -60,8 +60,11 @@ def run() -> None:
     gest_cfg = cfg["gestures"]
 
     cap = cv2.VideoCapture(cam_cfg["index"], cv2.CAP_DSHOW)
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cam_cfg["width"])
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cam_cfg["height"])
+    cap.set(cv2.CAP_PROP_FPS, cam_cfg.get("fps", 30))
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
     if not cap.isOpened():
         raise RuntimeError(
